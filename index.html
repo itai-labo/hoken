@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スライド誤字チェッカー（教員用）</title>
+<style>
+:root{
+  --bg:#f5f4ef; --panel:#ffffff; --ink:#1e2226; --muted:#6a6f76; --line:#e2e0d8;
+  --accent:#2f6f5e; --accent-weak:#e6f0ec;
+  --typo:#c8372d; --typo-bg:#fde8e6;
+  --check:#b86e00; --check-bg:#fdf0d9;
+  --style:#2a62b3; --style-bg:#e4edfa;
+  --spoken:#7547bd; --spoken-bg:#efe7fb;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"BIZ UDPGothic","Yu Gothic UI","Meiryo","Hiragino Sans",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.6}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;font-weight:700}
+header .sub{color:var(--muted);font-size:13px}
+header .spacer{flex:1}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:6px 12px}
+button:hover{border-color:#bdbab0}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{filter:brightness(1.07)}
+button.small{padding:2px 8px;font-size:12px}
+.layout{display:grid;grid-template-columns:300px 1fr;height:calc(100% - 57px)}
+aside{border-right:1px solid var(--line);background:#faf9f6;overflow:auto;padding:16px}
+main{overflow:auto;padding:20px 28px 60px}
+.drop{border:2px dashed #c9c6bb;border-radius:12px;padding:22px 14px;text-align:center;background:#fff;cursor:pointer;transition:.15s}
+.drop.over{border-color:var(--accent);background:var(--accent-weak)}
+.drop b{display:block;font-size:15px;margin-bottom:4px}
+.drop small{color:var(--muted)}
+.section-title{font-size:12px;color:var(--muted);font-weight:700;margin:18px 0 6px;letter-spacing:.05em}
+.filelist{list-style:none;margin:0;padding:0}
+.filelist li{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.filelist li:hover{background:#fff;border-color:var(--line)}
+.filelist li.sel{background:#fff;border-color:var(--accent)}
+.filelist .fname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.filelist .cnt{font-size:12px;border-radius:10px;padding:0 8px;background:var(--typo-bg);color:var(--typo);font-weight:700}
+.filelist .cnt.zero{background:var(--accent-weak);color:var(--accent)}
+.filelist .x{border:none;background:none;color:var(--muted);padding:0 4px}
+textarea{width:100%;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical;background:#fff}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:13px;border:1px solid var(--line);background:#fff;cursor:pointer;user-select:none}
+.chip .dot{width:9px;height:9px;border-radius:50%}
+.chip.off{opacity:.4;text-decoration:line-through}
+.c-typo .dot{background:var(--typo)} .c-check .dot{background:var(--check)} .c-style .dot{background:var(--style)} .c-spoken .dot{background:var(--spoken)}
+.empty{max-width:640px;margin:40px auto;color:var(--muted)}
+.empty h2{color:var(--ink);font-size:20px}
+.empty ol{padding-left:1.2em}
+.empty li{margin:6px 0}
+.reporthead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:14px}
+.reporthead h2{margin:0;font-size:19px;word-break:break-all}
+.reporthead .meta{color:var(--muted);font-size:13px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.toolbar label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+.card .ch{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);background:#fcfbf8}
+.card .ch b{font-size:14px}
+.badge{font-size:11px;border-radius:6px;padding:1px 6px;background:#eee;color:#555}
+.badge.ok{background:var(--accent-weak);color:var(--accent)}
+.badge.n{background:var(--typo-bg);color:var(--typo);font-weight:700}
+.card .body{padding:10px 14px}
+.para{white-space:pre-wrap;word-break:break-all;padding:3px 0}
+.para.note{color:#555;font-size:14px}
+.para .kind{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:6px}
+mark{border-radius:3px;padding:0 1px;cursor:pointer;background:none;color:inherit}
+mark.typo{background:var(--typo-bg);box-shadow:inset 0 -2px 0 var(--typo)}
+mark.check{background:var(--check-bg);box-shadow:inset 0 -2px 0 var(--check)}
+mark.style{background:var(--style-bg);box-shadow:inset 0 -2px 0 var(--style)}
+mark.spoken{background:var(--spoken-bg);box-shadow:inset 0 -2px 0 var(--spoken)}
+.issues{list-style:none;margin:8px 0 0;padding:8px 0 0;border-top:1px dashed var(--line)}
+.issues li{display:flex;align-items:baseline;gap:8px;padding:4px 6px;border-radius:6px;font-size:14px}
+.issues li .tag{font-size:11px;font-weight:700;border-radius:4px;padding:0 5px;white-space:nowrap}
+.tag.typo{background:var(--typo-bg);color:var(--typo)} .tag.check{background:var(--check-bg);color:var(--check)}
+.tag.style{background:var(--style-bg);color:var(--style)} .tag.spoken{background:var(--spoken-bg);color:var(--spoken)}
+.issues .what{flex:1}
+.issues .arrow{color:var(--muted)}
+.issues .fix{font-weight:700;color:var(--accent)}
+.issues .msg{color:var(--muted);font-size:13px}
+.issues .acts{display:flex;gap:4px;opacity:.6}
+.issues li:hover .acts{opacity:1}
+.flash{animation:flash 1.2s}
+@keyframes flash{0%{background:#fff3a8}100%{background:transparent}}
+.summarybox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+.summarybox h3{margin:0 0 6px;font-size:14px}
+.summarybox ul{margin:0;padding-left:1.2em;font-size:14px}
+dialog{border:none;border-radius:14px;padding:0;width:min(720px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.dlg{padding:20px 22px}
+.dlg h2{margin:0 0 4px;font-size:18px}
+.dlg p.hint{margin:0 0 10px;color:var(--muted);font-size:13px}
+.dlg .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.dlg label.opt{display:flex;gap:6px;align-items:center;margin:4px 0;font-size:14px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 16px;border-radius:8px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:1}
+.privacy{font-size:12px;color:var(--muted);margin-top:18px;line-height:1.5}
+@media print{
+  header,aside,.toolbar,.issues .acts{display:none!important}
+  .layout{display:block;height:auto}
+  main{overflow:visible;padding:0}
+  .card{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>スライド誤字チェッカー</h1>
+  <span class="sub">教員用・オフラインで動作</span>
+  <span class="spacer"></span>
+  <button id="btnSample">サンプルで試す</button>
+  <button id="btnSettings">辞書と設定</button>
+  <button id="btnHelp">使い方</button>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="drop" id="drop">
+      <b>ファイルをここにドロップ</b>
+      <small>またはクリックして選択（複数可）<br>.pptx / .docx</small>
+      <input type="file" id="file" multiple accept=".pptx,.ppsx,.pptm,.docx" hidden>
+    </div>
+
+    <div class="section-title">読み込んだファイル</div>
+    <ul class="filelist" id="filelist"><li style="cursor:default;color:var(--muted);font-size:13px">まだありません</li></ul>
+
+    <div class="section-title">文章を直接貼り付けてチェック</div>
+    <textarea id="pasteText" rows="5" placeholder="スライドの文章などを貼り付け"></textarea>
+    <div style="margin-top:6px;display:flex;gap:6px">
+      <button id="btnPaste" class="primary small">チェックする</button>
+    </div>
+
+    <div class="section-title">表示する指摘の種類</div>
+    <div class="filters" id="filters"></div>
+
+    <div class="section-title">まとめて保存</div>
+    <button id="btnAllFb" class="small">全ファイルの指摘を1つのテキストに保存</button>
+
+    <p class="privacy">ファイルはこのパソコンの中だけで処理されます。インターネットへは一切送信しません。</p>
+  </aside>
+
+  <main id="main"></main>
+</div>
+
+<dialog id="dlgSettings">
+  <div class="dlg">
+    <h2>辞書と設定</h2>
+    <p class="hint">ここで登録した内容は、このパソコンのこのブラウザに保存されます。</p>
+
+    <div class="section-title">自分の辞書（よくある間違い → 正しい書き方）</div>
+    <p class="hint">1行に1つ。「誤 → 正」の形で書きます（→ の代わりに =&gt; や タブ でも可）。例：<br>受動契煙 → 受動喫煙　／　栄養素材 → 栄養素</p>
+    <textarea id="customDict" rows="7" placeholder="受動契煙 → 受動喫煙"></textarea>
+
+    <div class="section-title">指摘しない言葉</div>
+    <p class="hint">1行に1つ。ここに書いた言葉は指摘されなくなります（固有名詞や、わざと使っている表現など）。</p>
+    <textarea id="ignoreList" rows="4"></textarea>
+
+    <div class="section-title">チェックの対象</div>
+    <label class="opt"><input type="checkbox" id="optNotes"> 発表者ノートもチェックする</label>
+    <label class="opt"><input type="checkbox" id="optHidden"> 非表示スライドもチェックする</label>
+    <label class="opt"><input type="checkbox" id="optSpoken"> 話し言葉・くだけた表現（ら抜き言葉など）も指摘する</label>
+    <label class="opt"><input type="checkbox" id="optVariant"> 表記ゆれ（カタカナ・全角半角の混在）も指摘する</label>
+
+    <div class="row">
+      <button id="btnExportDict" class="small">辞書をファイルに書き出す</button>
+      <button id="btnImportDict" class="small">辞書ファイルを読み込む</button>
+      <input type="file" id="dictFile" accept=".txt" hidden>
+      <span class="spacer" style="flex:1"></span>
+      <button id="btnCloseSettings">キャンセル</button>
+      <button id="btnSaveSettings" class="primary">保存して再チェック</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgHelp">
+  <div class="dlg">
+    <h2>使い方</h2>
+    <ol style="padding-left:1.2em;font-size:14px">
+      <li>生徒のスライド（.pptx）を左の枠にドロップします。何人分でもまとめて読み込めます。</li>
+      <li>右側に、スライドごとの文章と指摘が表示されます。色つきの部分をクリックすると、その指摘に移動します。</li>
+      <li>見当違いの指摘は「除外」で消せます。何度も出る言葉は「今後指摘しない」で登録できます。</li>
+      <li>「生徒に返す文をコピー」で、スライド番号つきの指摘一覧をコピーできます。Classroom のコメントなどに貼り付けて返せます。</li>
+    </ol>
+    <div class="section-title">いろいろなスライドの読み込み方</div>
+    <ul style="padding-left:1.2em;font-size:14px">
+      <li><b>PowerPoint</b>：そのまま .pptx を読み込めます。古い .ppt は「名前を付けて保存」で .pptx にしてください。</li>
+      <li><b>Google スライド</b>：「ファイル」→「ダウンロード」→「Microsoft PowerPoint (.pptx)」で保存してから読み込みます。</li>
+      <li><b>Keynote</b>：「ファイル」→「書き出す」→「PowerPoint」。</li>
+      <li><b>Canva など</b>：PowerPoint 形式でダウンロードするか、文章を左下の欄に貼り付けてください。</li>
+      <li>Word のレポート（.docx）もチェックできます。</li>
+    </ul>
+    <div class="section-title">このアプリが見つけるもの</div>
+    <ul style="padding-left:1.2em;font-size:14px">
+      <li><span class="tag typo" style="padding:0 5px;border-radius:4px;font-size:11px;font-weight:700">誤字</span> よくある誤変換（生活週間→生活習慣、心配蘇生→心肺蘇生 など）、助詞や句読点の重なり、同じ語の繰り返し</li>
+      <li><span class="tag check" style="padding:0 5px;border-radius:4px;font-size:11px;font-weight:700">要確認</span> 文脈によっては正しいもの、括弧の閉じ忘れ</li>
+      <li><span class="tag style" style="padding:0 5px;border-radius:4px;font-size:11px;font-weight:700">表記</span> 「コンピュータ」と「コンピューター」の混在、全角と半角の混在、半角カタカナ</li>
+      <li><span class="tag spoken" style="padding:0 5px;border-radius:4px;font-size:11px;font-weight:700">話し言葉</span> ら抜き言葉、い抜き言葉、「めっちゃ」「〜とか」などくだけた表現</li>
+    </ul>
+    <p class="hint" style="margin-top:10px">オフラインで動くよう、辞書と決まりごとで探す仕組みです。同じ読みで意味が違う言葉（「以外」と「意外」など）は全部は見つけられないので、最終確認は先生の目でお願いします。授業でよく見る間違いは「辞書と設定」に足していくと、どんどん賢くなります。</p>
+    <div class="row"><button id="btnCloseHelp" class="primary">閉じる</button></div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   1. ZIP 読み込み（外部ライブラリなし・ブラウザ標準機能のみ）
+   ============================================================ */
+async function openZip(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder();
+  let eocd = -1;
+  for(let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--){
+    if(dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd < 0) throw new Error("ファイルの形式を読み取れませんでした（壊れているか、.pptx/.docx ではない可能性があります）");
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const entries = {};
+  for(let n = 0; n < count; n++){
+    if(dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true);
+    const csize  = dv.getUint32(off + 20, true);
+    const nlen   = dv.getUint16(off + 28, true);
+    const elen   = dv.getUint16(off + 30, true);
+    const clen   = dv.getUint16(off + 32, true);
+    const lho    = dv.getUint32(off + 42, true);
+    const name = td.decode(u8.subarray(off + 46, off + 46 + nlen));
+    entries[name] = { method, csize, lho };
+    off += 46 + nlen + elen + clen;
+  }
+  return {
+    names: () => Object.keys(entries),
+    has: n => Object.prototype.hasOwnProperty.call(entries, n),
+    async text(name){
+      const e = entries[name]; if(!e) return null;
+      const nl = dv.getUint16(e.lho + 26, true), el = dv.getUint16(e.lho + 28, true);
+      const start = e.lho + 30 + nl + el;
+      const data = u8.subarray(start, start + e.csize);
+      let out;
+      if(e.method === 0) out = data;
+      else if(e.method === 8){
+        const ds = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        out = new Uint8Array(await new Response(ds).arrayBuffer());
+      } else throw new Error("対応していない圧縮形式です");
+      return td.decode(out);
+    }
+  };
+}
+
+/* ============================================================
+   2. スライド・文書から文章を取り出す
+   ============================================================ */
+const NS = {
+  a: "http://schemas.openxmlformats.org/drawingml/2006/main",
+  p: "http://schemas.openxmlformats.org/presentationml/2006/main",
+  r: "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+  w: "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+};
+const parseXml = s => new DOMParser().parseFromString(s, "application/xml");
+
+function resolvePath(baseDir, target){
+  if(target.startsWith("/")) return target.slice(1);
+  const parts = (baseDir + target).split("/"), out = [];
+  for(const p of parts){ if(p === "..") out.pop(); else if(p !== "." && p !== "") out.push(p); }
+  return out.join("/");
+}
+function relsMap(xml){
+  const m = {}; if(!xml) return m;
+  for(const r of parseXml(xml).getElementsByTagName("Relationship")){
+    m[r.getAttribute("Id")] = { target: r.getAttribute("Target"), type: r.getAttribute("Type") || "" };
+  }
+  return m;
+}
+function drawingParas(doc){
+  const out = [];
+  for(const p of doc.getElementsByTagNameNS(NS.a, "p")){
+    let t = "";
+    for(const el of p.getElementsByTagName("*")){
+      if(el.namespaceURI !== NS.a) continue;
+      if(el.localName === "t"){
+        if(el.parentNode && el.parentNode.localName === "fld") continue;
+        t += el.textContent;
+      } else if(el.localName === "br") t += "\n";
+    }
+    if(t.trim()) out.push(t);
+  }
+  return out;
+}
+
+async function readPptx(zip){
+  let order = [];
+  try{
+    const pres = parseXml(await zip.text("ppt/presentation.xml"));
+    const rels = relsMap(await zip.text("ppt/_rels/presentation.xml.rels"));
+    for(const s of pres.getElementsByTagNameNS(NS.p, "sldId")){
+      const rid = s.getAttributeNS(NS.r, "id") || s.getAttribute("r:id");
+      if(rels[rid]) order.push(resolvePath("ppt/", rels[rid].target));
+    }
+  }catch(e){ order = []; }
+  if(!order.length){
+    order = zip.names().filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+      .sort((a, b) => +a.match(/(\d+)\.xml$/)[1] - +b.match(/(\d+)\.xml$/)[1]);
+  }
+  const units = [];
+  for(let i = 0; i < order.length; i++){
+    const path = order[i];
+    const xml = await zip.text(path); if(!xml) continue;
+    const doc = parseXml(xml);
+    const hidden = doc.documentElement.getAttribute("show") === "0";
+    const paras = drawingParas(doc).map(text => ({ text, kind: "slide" }));
+    // 発表者ノート
+    const fname = path.split("/").pop();
+    const dir = path.slice(0, path.length - fname.length);
+    const rels = relsMap(await zip.text(dir + "_rels/" + fname + ".rels"));
+    for(const id in rels){
+      if(/\/notesSlide$/.test(rels[id].type)){
+        const nxml = await zip.text(resolvePath(dir, rels[id].target));
+        if(nxml){
+          for(const t of drawingParas(parseXml(nxml))){
+            if(/^\s*\d+\s*$/.test(t)) continue;
+            paras.push({ text: t, kind: "note" });
+          }
+        }
+      }
+    }
+    units.push({ label: "スライド " + (i + 1), hidden, paras });
+  }
+  return units;
+}
+
+async function readDocx(zip){
+  const xml = await zip.text("word/document.xml");
+  if(!xml) throw new Error("Word ファイルの本文が見つかりませんでした");
+  const doc = parseXml(xml);
+  const paras = [];
+  for(const p of doc.getElementsByTagNameNS(NS.w, "p")){
+    let t = "";
+    for(const el of p.getElementsByTagName("*")){
+      if(el.namespaceURI !== NS.w) continue;
+      if(el.localName === "t") t += el.textContent;
+      else if(el.localName === "tab") t += " ";
+      else if(el.localName === "br") t += "\n";
+    }
+    if(t.trim()) paras.push({ text: t, kind: "slide" });
+  }
+  // 長い文書は 20 段落ずつに区切って見やすくする
+  const units = [];
+  for(let i = 0; i < paras.length; i += 20){
+    units.push({ label: "本文 " + (i + 1) + "〜" + Math.min(i + 20, paras.length) + " 段落", hidden: false, paras: paras.slice(i, i + 20) });
+  }
+  return units;
+}
+
+/* ============================================================
+   3. チェックの決まりごと
+   ============================================================ */
+const CAT = {
+  typo:   { name: "誤字・誤変換", short: "誤字" },
+  check:  { name: "要確認",       short: "要確認" },
+  style:  { name: "表記ゆれ",     short: "表記" },
+  spoken: { name: "話し言葉",     short: "話し言葉" }
+};
+
+// 誤|正|種類|説明
+const DICT_TEXT = `
+生活週間|生活習慣|typo
+保険体育|保健体育|typo
+保険所|保健所|typo
+保健証|保険証|typo
+健康保健|健康保険|check|医療保険の意味なら「健康保険」
+保険の授業|保健の授業|typo
+心配蘇生|心肺蘇生|typo
+人口呼吸|人工呼吸|typo
+除細動機|除細動器|typo
+胸骨圧追|胸骨圧迫|typo
+強骨圧迫|胸骨圧迫|typo
+直接圧迫止血方|直接圧迫止血法|typo
+障病者|傷病者|typo
+自立神経|自律神経|typo
+防衛規制|防衛機制|typo
+防衛機能|防衛機制|check|心の働きの用語なら「防衛機制」
+適応規制|適応機制|typo
+動脈効果|動脈硬化|typo
+循還|循環|typo
+免役|免疫|typo
+感線|感染|typo
+予坊|予防|typo
+予防摂取|予防接種|typo
+抗性物質|抗生物質|typo
+飛末|飛沫|typo
+潜伏機関|潜伏期間|typo
+医療期間|医療機関|check|病院などの意味なら「医療機関」
+治僚|治療|typo
+福作用|副作用|typo
+思春記|思春期|typo
+小子高齢|少子高齢|typo
+交通自己|交通事故|typo
+思考品|嗜好品|typo
+熱中性|熱中症|check|病気の名前なら「熱中症」
+公衆衛星|公衆衛生|typo
+食品衛星|食品衛生|typo
+衛星管理|衛生管理|typo
+衛星的|衛生的|typo
+体調を壊|体調を崩|check|「体調を崩す」が一般的
+ウィルス|ウイルス|style|教科書の表記は「ウイルス」
+完壁|完璧|typo
+専問|専門|typo
+講議|講義|typo
+絶対絶命|絶体絶命|typo
+危機一発|危機一髪|typo
+五里夢中|五里霧中|typo
+興味深々|興味津々|typo
+異和感|違和感|typo
+責任転化|責任転嫁|typo
+価値感|価値観|typo
+規制概念|既成概念|typo
+一同に会|一堂に会|typo
+取り合えず|取りあえず|typo
+解決作|解決策|typo
+具対的|具体的|typo
+績極的|積極的|typo
+増化|増加|typo
+必用|必要|check|
+出展|出典|check|資料の出どころを示すなら「出典」
+的を得|的を射|check|「的を射る」が本来の形
+汚名挽回|汚名返上|check|
+以外と|意外と|check|「思ったより」の意味なら「意外と」
+予想以外|予想外|check|
+確率する|確立する|typo
+確率され|確立され|typo
+確率した|確立した|typo
+始めまして|初めまして|typo
+こんにちわ|こんにちは|typo
+こんばんわ|こんばんは|typo
+ふいんき|ふんいき|typo
+ありがとうござます|ありがとうございます|typo
+おうきい|おおきい|typo
+とうり|とおり|check|
+とうく|とおく|typo
+つずく|つづく|typo
+つずけ|つづけ|typo
+ちじむ|ちぢむ|typo
+ちじれ|ちぢれ|typo
+いちぢるし|いちじるし|typo
+おこずかい|おこづかい|typo
+かたずけ|かたづけ|typo
+きずかな|きづかな|check|「気付かない」の意味なら「きづかない」
+`;
+
+function parseDict(text, defCat){
+  const list = [];
+  for(const raw of text.split(/\r?\n/)){
+    const line = raw.trim(); if(!line || line.startsWith("#")) continue;
+    let parts;
+    if(line.includes("|")) parts = line.split("|");
+    else parts = line.split(/\s*(?:=>|→|->|⇒|\t|,|，)\s*/);
+    const wrong = (parts[0] || "").trim(), right = (parts[1] || "").trim();
+    if(!wrong || wrong === right) continue;
+    list.push({ wrong, right, cat: (parts[2] || defCat).trim(), note: (parts[3] || "").trim() });
+  }
+  return list;
+}
+const BUILTIN_DICT = parseDict(DICT_TEXT, "typo");
+
+const RARANUKI_STEMS = "見|来|食べ|寝|着|出|起き|考え|決め|止め|続け|受け|調べ|覚え|投げ|逃げ|信じ|感じ|答え|教え|伝え|変え|生き|借り|降り|浴び|閉じ|助け|比べ|集め|避け|守れ";
+const INUKI_STEMS = "し|み|やっ|なっ|思っ|知っ|言っ|持っ|使っ|分かっ|わかっ|書い|聞い|読ん|飲ん|住ん|休ん|遊ん|進ん|増え|減っ|考え|調べ|食べ|寝|され|言われ";
+
+const SPOKEN_WORDS = [
+  ["めっちゃ", "とても"], ["めちゃくちゃ", "非常に"], ["やっぱり", "やはり"], ["やっぱ", "やはり"],
+  ["ちゃんと", "きちんと"], ["みたいな", "のような"], ["みたいに", "のように"],
+  ["じゃない", "ではない"], ["じゃなく", "ではなく"], ["じゃありません", "ではありません"],
+  ["っていう", "という"], ["ていうか", "（削除）"], ["マジで", "本当に"], ["ヤバい", "深刻だ／危険だ"], ["やばい", "深刻だ／危険だ"],
+  ["ぶっちゃけ", "率直に言うと"], ["すげー", "とても"], ["いっぱい", "たくさん／多く"]
+];
+
+// 正規表現の決まりごと
+const RULES = [
+  { re: /(を|へ)\1/g, cat: "typo", msg: "助詞が重なっています", fix: m => m[1] },
+  { re: /(が|に)\1/g, cat: "check", msg: "助詞が重なっていないか確認してください", fix: m => m[1] },
+  { re: /([、，。．])([、，。．])/g, cat: "typo", msg: "句読点が重なっています", fix: m => m[1] },
+  { re: /([一-鿿]{2,})\1/g, cat: "typo", msg: "同じ言葉が続いています", fix: m => m[1] },
+  { re: /(です|ました|でした|ません|である|という|として|による|について|ために|ことが|ことを|ことは|している|ている)\1/g, cat: "typo", msg: "同じ言葉が続いています", fix: m => m[1] },
+  { re: /づつ/g, cat: "typo", msg: "「〜ずつ」が正しい書き方です", fix: () => "ずつ" },
+  { re: /([ぁ-ん一-鿿])ずら(い|く|かっ)/g, cat: "typo", msg: "「〜づらい」が正しい書き方です", fix: m => m[1] + "づら" + m[2] },
+  { re: /(と|って|そう|こう|どう|ああ)ゆう/g, cat: "typo", msg: "「いう」が正しい書き方です", fix: m => m[1] + "いう" },
+  { re: /(これ|それ|あれ|私|僕|わたし|ぼく|今日|今回|自分)わ/g, cat: "typo", msg: "助詞の「は」が正しい書き方です", fix: m => m[1] + "は" },
+  { re: /でわ(ない|なく|あり)/g, cat: "typo", msg: "「では」が正しい書き方です", fix: m => "では" + m[1] },
+  { re: /[｡-ﾟ]+/g, cat: "style", msg: "半角カタカナです。全角にそろえましょう", fix: m => toFullKana(m[0]) },
+  { re: new RegExp("(" + RARANUKI_STEMS + ")れ(る|ない|なく|ます|ません|た|て|れば)", "g"), cat: "spoken", msg: "ら抜き言葉です", fix: m => m[1] + "られ" + m[2], spoken: true },
+  { re: new RegExp("(" + INUKI_STEMS + ")(て|で)(る|ます|ません|ない|なかった|た)(?!くさん)", "g"), cat: "spoken", msg: "い抜き言葉です（話し言葉）", fix: m => m[1] + m[2] + "い" + m[3], spoken: true },
+  { re: /(?<!や)けど(?!も)/g, cat: "spoken", msg: "話し言葉です", fix: () => "が／けれども", spoken: true },
+  { re: /とか(?![しすせさそくれ])/g, cat: "spoken", msg: "話し言葉です", fix: () => "や／など", spoken: true },
+  { re: /なんか(?![いげねにん])/g, cat: "spoken", msg: "話し言葉です", fix: () => "何か／（削除）", spoken: true },
+  { re: /(^|[。\n])なので/g, cat: "spoken", msg: "文頭の「なので」は話し言葉です", fix: m => m[1] + "そのため", spoken: true }
+];
+
+function toFullKana(s){
+  const map = {"｡":"。","｢":"「","｣":"」","､":"、","･":"・","ｦ":"ヲ","ｧ":"ァ","ｨ":"ィ","ｩ":"ゥ","ｪ":"ェ","ｫ":"ォ","ｬ":"ャ","ｭ":"ュ","ｮ":"ョ","ｯ":"ッ","ｰ":"ー","ｱ":"ア","ｲ":"イ","ｳ":"ウ","ｴ":"エ","ｵ":"オ","ｶ":"カ","ｷ":"キ","ｸ":"ク","ｹ":"ケ","ｺ":"コ","ｻ":"サ","ｼ":"シ","ｽ":"ス","ｾ":"セ","ｿ":"ソ","ﾀ":"タ","ﾁ":"チ","ﾂ":"ツ","ﾃ":"テ","ﾄ":"ト","ﾅ":"ナ","ﾆ":"ニ","ﾇ":"ヌ","ﾈ":"ネ","ﾉ":"ノ","ﾊ":"ハ","ﾋ":"ヒ","ﾌ":"フ","ﾍ":"ヘ","ﾎ":"ホ","ﾏ":"マ","ﾐ":"ミ","ﾑ":"ム","ﾒ":"メ","ﾓ":"モ","ﾔ":"ヤ","ﾕ":"ユ","ﾖ":"ヨ","ﾗ":"ラ","ﾘ":"リ","ﾙ":"ル","ﾚ":"レ","ﾛ":"ロ","ﾜ":"ワ","ﾝ":"ン"};
+  const dak = {"カ":"ガ","キ":"ギ","ク":"グ","ケ":"ゲ","コ":"ゴ","サ":"ザ","シ":"ジ","ス":"ズ","セ":"ゼ","ソ":"ゾ","タ":"ダ","チ":"ヂ","ツ":"ヅ","テ":"デ","ト":"ド","ハ":"バ","ヒ":"ビ","フ":"ブ","ヘ":"ベ","ホ":"ボ","ウ":"ヴ"};
+  const han = {"ハ":"パ","ヒ":"ピ","フ":"プ","ヘ":"ペ","ホ":"ポ"};
+  let out = "";
+  for(const ch of s){
+    if(ch === "ﾞ" && out && dak[out.slice(-1)]) out = out.slice(0, -1) + dak[out.slice(-1)];
+    else if(ch === "ﾟ" && out && han[out.slice(-1)]) out = out.slice(0, -1) + han[out.slice(-1)];
+    else out += map[ch] || ch;
+  }
+  return out;
+}
+
+function bracketIssues(text){
+  const pairs = {"「":"」","『":"』","（":"）","(":")","【":"】","“":"”"};
+  const closers = {}; for(const k in pairs) closers[pairs[k]] = k;
+  const stack = [], res = [];
+  for(let i = 0; i < text.length; i++){
+    const c = text[i];
+    if(pairs[c]) stack.push({ c, i });
+    else if(closers[c]){
+      if(stack.length && stack[stack.length - 1].c === closers[c]) stack.pop();
+      else res.push({ start: i, len: 1, text: c, fix: "", cat: "check", msg: "閉じ括弧「" + c + "」に対応する開き括弧がありません" });
+    }
+  }
+  for(const s of stack) res.push({ start: s.i, len: 1, text: s.c, fix: "", cat: "check", msg: "括弧「" + s.c + "」が閉じられていません" });
+  return res;
+}
+
+function checkText(text, opts, dict){
+  const res = [];
+  for(const d of dict){
+    let from = 0, i;
+    while((i = text.indexOf(d.wrong, from)) !== -1){
+      res.push({ start: i, len: d.wrong.length, text: d.wrong, fix: d.right, cat: d.cat in CAT ? d.cat : "typo",
+                 msg: d.note || (d.custom ? "先生の辞書に登録された間違いです" : (d.cat === "check" ? "文脈を確認してください" : "誤字・誤変換の可能性が高いです")) });
+      from = i + d.wrong.length;
+    }
+  }
+  for(const r of RULES){
+    if(r.spoken && !opts.spoken) continue;
+    r.re.lastIndex = 0;
+    let m;
+    while((m = r.re.exec(text)) !== null){
+      if(m[0].length === 0){ r.re.lastIndex++; continue; }
+      let start = m.index, str = m[0], fix = r.fix ? r.fix(m) : "";
+      // 文頭の「なので」は前の句点を含まないように調整
+      if(r.re.source.startsWith("(^|[。\\n])") && m[1]){ start += m[1].length; str = str.slice(m[1].length); fix = fix.slice(m[1].length); }
+      res.push({ start, len: str.length, text: str, fix, cat: r.cat, msg: r.msg });
+    }
+  }
+  if(opts.spoken){
+    for(const [w, f] of SPOKEN_WORDS){
+      let from = 0, i;
+      while((i = text.indexOf(w, from)) !== -1){
+        res.push({ start: i, len: w.length, text: w, fix: f, cat: "spoken", msg: "話し言葉です" });
+        from = i + w.length;
+      }
+    }
+  }
+  res.push(...bracketIssues(text));
+  // 同じ場所の重複をまとめる（長いもの・誤字を優先）
+  const rank = { typo: 0, check: 1, spoken: 2, style: 3 };
+  res.sort((a, b) => a.start - b.start || b.len - a.len || rank[a.cat] - rank[b.cat]);
+  const out = [];
+  for(const r of res){
+    if(out.some(o => r.start >= o.start && r.start + r.len <= o.start + o.len && (o.fix === r.fix || o.cat === "typo" || o.cat === r.cat))) continue;
+    out.push(r);
+  }
+  return out;
+}
+
+// ファイル全体での表記ゆれ
+function deckVariants(units){
+  const found = [];
+  const kataKey = w => w.replace(/ー+$/, "").replace(/ウィ/g, "ウイ").replace(/ヴァ/g, "バ").replace(/ヴィ/g, "ビ").replace(/ヴェ/g, "ベ").replace(/ヴォ/g, "ボ").replace(/ヴ/g, "ブ");
+  const groups = {};
+  const occ = [];
+  let fullCnt = 0, halfCnt = 0, jpPunct = 0, enPunct = 0;
+  units.forEach((u, ui) => u.paras.forEach((p, pi) => {
+    let m; const reK = /[ァ-ヶー]{2,}/g;
+    while((m = reK.exec(p.text))){
+      const key = kataKey(m[0]); if(key.length < 3) continue;
+      (groups[key] = groups[key] || {})[m[0]] = ((groups[key] || {})[m[0]] || 0) + 1;
+      occ.push({ ui, pi, start: m.index, word: m[0], key });
+    }
+    fullCnt += (p.text.match(/[０-９Ａ-Ｚａ-ｚ]/g) || []).length;
+    halfCnt += (p.text.match(/[0-9A-Za-z]/g) || []).length;
+    jpPunct += (p.text.match(/[、。]/g) || []).length;
+    enPunct += (p.text.match(/[，．]/g) || []).length;
+  }));
+  const summary = [];
+  for(const key in groups){
+    const forms = Object.keys(groups[key]);
+    if(forms.length < 2) continue;
+    forms.sort((a, b) => groups[key][b] - groups[key][a] || b.length - a.length);
+    const main = forms[0];
+    summary.push("「" + forms.join("」「") + "」が混在しています（多いのは「" + main + "」）");
+    for(const o of occ) if(o.key === key && o.word !== main)
+      found.push({ ui: o.ui, pi: o.pi, issue: { start: o.start, len: o.word.length, text: o.word, fix: main, cat: "style", msg: "カタカナの表記ゆれ（このファイルでは「" + main + "」が多い）" } });
+  }
+  if(fullCnt && halfCnt){
+    const minorFull = fullCnt <= halfCnt;
+    summary.push("英数字の全角（" + fullCnt + "文字）と半角（" + halfCnt + "文字）が混在しています");
+    const re = minorFull ? /[０-９Ａ-Ｚａ-ｚ]+/g : /[0-9A-Za-z]+/g;
+    units.forEach((u, ui) => u.paras.forEach((p, pi) => {
+      let m; re.lastIndex = 0;
+      while((m = re.exec(p.text))){
+        const fix = [...m[0]].map(c => String.fromCharCode(c.charCodeAt(0) + (minorFull ? -0xFEE0 : 0xFEE0))).join("");
+        found.push({ ui, pi, issue: { start: m.index, len: m[0].length, text: m[0], fix, cat: "style", msg: minorFull ? "全角の英数字です（このファイルでは半角が多い）" : "半角の英数字です（このファイルでは全角が多い）" } });
+      }
+    }));
+  }
+  if(jpPunct && enPunct){
+    const minorEn = enPunct <= jpPunct;
+    summary.push("句読点「、。」と「，．」が混在しています");
+    const re = minorEn ? /[，．]/g : /[、。]/g;
+    const conv = { "，": "、", "．": "。", "、": "，", "。": "．" };
+    units.forEach((u, ui) => u.paras.forEach((p, pi) => {
+      let m; re.lastIndex = 0;
+      while((m = re.exec(p.text))){
+        // 全角数字の小数点「１．５」は除く
+        if(m[0] === "．" && /[０-９0-9]/.test(p.text[m.index - 1] || "") && /[０-９0-9]/.test(p.text[m.index + 1] || "")) continue;
+        found.push({ ui, pi, issue: { start: m.index, len: 1, text: m[0], fix: conv[m[0]], cat: "style", msg: "句読点の種類がそろっていません" } });
+      }
+    }));
+  }
+  return { found, summary };
+}
+
+/* ============================================================
+   4. 設定の保存（このブラウザ内）
+   ============================================================ */
+const STORE_KEY = "slide-typo-checker-v1";
+let settings = { customDict: "", ignore: "", notes: true, hidden: true, spoken: true, variant: true };
+try{ const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); if(s) settings = Object.assign(settings, s); }catch(e){}
+function saveSettings(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(settings)); }catch(e){} }
+const ignoreSet = () => new Set(settings.ignore.split(/\r?\n/).map(s => s.trim()).filter(Boolean));
+
+/* ============================================================
+   5. 解析
+   ============================================================ */
+let files = [];        // {id, name, units, error}
+let selected = null;
+let catOn = { typo: true, check: true, style: true, spoken: true };
+let onlyIssues = true;
+const dismissed = new Set();
+let fileSeq = 0;
+
+function analyze(f){
+  const opts = { spoken: settings.spoken };
+  const custom = parseDict(settings.customDict, "typo").map(d => Object.assign(d, { custom: true }));
+  const dict = custom.concat(BUILTIN_DICT);
+  const ign = ignoreSet();
+  const units = f.units.filter(u => settings.hidden || !u.hidden).map(u => Object.assign({}, u, { paras: u.paras.filter(p => settings.notes || p.kind !== "note") }));
+  const issues = units.map(u => u.paras.map(p => checkText(p.text, opts, dict)));
+  let summary = [];
+  if(settings.variant){
+    const v = deckVariants(units);
+    summary = v.summary;
+    for(const x of v.found){
+      const list = issues[x.ui][x.pi];
+      if(!list.some(o => o.start === x.issue.start && o.len === x.issue.len)) list.push(x.issue);
+      list.sort((a, b) => a.start - b.start);
+    }
+  }
+  // 指摘しない言葉・除外を反映
+  units.forEach((u, ui) => u.paras.forEach((p, pi) => {
+    issues[ui][pi] = issues[ui][pi].filter(it => {
+      if(ign.has(it.text)) return false;
+      for(const w of ign){ if(w.length > it.text.length && p.text.slice(Math.max(0, it.start - w.length), it.start + it.len + w.length).includes(w)) return false; }
+      it.key = f.id + "|" + u.label + "|" + pi + "|" + it.start + "|" + it.text;
+      return !dismissed.has(it.key);
+    });
+  }));
+  f.view = { units, issues, summary };
+}
+
+function visibleIssues(f){
+  const out = [];
+  if(!f.view) return out;
+  f.view.units.forEach((u, ui) => u.paras.forEach((p, pi) => f.view.issues[ui][pi].forEach(it => { if(catOn[it.cat]) out.push({ u, p, it, ui, pi }); })));
+  return out;
+}
+const countAll = f => f.view ? f.view.issues.flat(2).length : 0;
+
+/* ============================================================
+   6. 画面表示
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 1800); }
+
+function renderFilters(){
+  const f = files.find(x => x.id === selected);
+  const counts = { typo: 0, check: 0, style: 0, spoken: 0 };
+  if(f && f.view) f.view.issues.flat(2).forEach(it => counts[it.cat]++);
+  $("filters").innerHTML = Object.keys(CAT).map(k =>
+    `<span class="chip c-${k} ${catOn[k] ? "" : "off"}" data-cat="${k}"><span class="dot"></span>${CAT[k].name}${f ? " " + counts[k] : ""}</span>`).join("");
+}
+
+function renderFileList(){
+  if(!files.length){ $("filelist").innerHTML = '<li style="cursor:default;color:var(--muted);font-size:13px">まだありません</li>'; return; }
+  $("filelist").innerHTML = files.map(f => {
+    const n = f.error ? "!" : countAll(f);
+    return `<li data-id="${f.id}" class="${f.id === selected ? "sel" : ""}" title="${esc(f.name)}">
+      <span class="fname">${esc(f.name)}</span>
+      <span class="cnt ${n === 0 ? "zero" : ""}">${n === 0 ? "OK" : n}</span>
+      <button class="x" data-del="${f.id}" title="一覧から外す">×</button></li>`;
+  }).join("");
+}
+
+function highlight(text, list){
+  let html = "", pos = 0;
+  for(const it of list){
+    if(!catOn[it.cat] || it.start < pos) continue;
+    html += esc(text.slice(pos, it.start));
+    html += `<mark class="${it.cat}" data-key="${esc(it.key)}" title="${esc(it.msg)}">${esc(text.substr(it.start, it.len))}</mark>`;
+    pos = it.start + it.len;
+  }
+  return html + esc(text.slice(pos));
+}
+
+function renderMain(){
+  renderFilters();
+  const main = $("main");
+  const f = files.find(x => x.id === selected);
+  if(!f){
+    main.innerHTML = `<div class="empty">
+      <h2>生徒のスライドをチェックしましょう</h2>
+      <ol>
+        <li>左の枠に、生徒のスライド（.pptx）をドロップします。何人分でもまとめて読み込めます。</li>
+        <li>スライドごとに、誤字や表記ゆれの候補が色つきで表示されます。</li>
+        <li>「生徒に返す文をコピー」で、スライド番号つきの指摘一覧を作れます。</li>
+      </ol>
+      <p>まずは右上の「サンプルで試す」で、どんな指摘が出るか確かめられます。Google スライドは「ファイル → ダウンロード → PowerPoint」で保存すると読み込めます。</p>
+    </div>`;
+    return;
+  }
+  if(f.error){
+    main.innerHTML = `<div class="empty"><h2>${esc(f.name)}</h2><p>読み込めませんでした：${esc(f.error)}</p></div>`;
+    return;
+  }
+  const vis = visibleIssues(f);
+  const v = f.view;
+  let html = `<div class="reporthead"><h2>${esc(f.name)}</h2>
+    <span class="meta">${v.units.length} ${f.isDocx ? "ブロック" : "枚"}・表示中の指摘 ${vis.length} 件</span></div>
+    <div class="toolbar">
+      <button class="primary" id="btnCopyFb">生徒に返す文をコピー</button>
+      <button id="btnSaveFb">テキストで保存</button>
+      <button id="btnPrint">印刷</button>
+      <label><input type="checkbox" id="chkOnly" ${onlyIssues ? "checked" : ""}> 指摘のあるところだけ表示</label>
+    </div>`;
+  if(v.summary.length && catOn.style){
+    html += `<div class="summarybox"><h3>ファイル全体の表記ゆれ</h3><ul>${v.summary.map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>`;
+  }
+  let shown = 0;
+  v.units.forEach((u, ui) => {
+    const all = v.issues[ui].flat().filter(it => catOn[it.cat]);
+    if(onlyIssues && !all.length) return;
+    shown++;
+    html += `<div class="card"><div class="ch"><b>${esc(u.label)}</b>${u.hidden ? '<span class="badge">非表示スライド</span>' : ""}
+      ${all.length ? `<span class="badge n">${all.length} 件</span>` : '<span class="badge ok">指摘なし</span>'}</div><div class="body">`;
+    u.paras.forEach((p, pi) => {
+      const list = v.issues[ui][pi];
+      if(onlyIssues && !list.some(it => catOn[it.cat])) return;
+      html += `<div class="para ${p.kind === "note" ? "note" : ""}">${p.kind === "note" ? '<span class="kind">ノート</span>' : ""}${highlight(p.text, list)}</div>`;
+    });
+    if(all.length){
+      html += `<ul class="issues">`;
+      v.units[ui].paras.forEach((p, pi) => v.issues[ui][pi].forEach(it => {
+        if(!catOn[it.cat]) return;
+        html += `<li data-key="${esc(it.key)}"><span class="tag ${it.cat}">${CAT[it.cat].short}</span>
+          <span class="what">「${esc(it.text)}」${it.fix ? ` <span class="arrow">→</span> <span class="fix">「${esc(it.fix)}」</span>` : ""}
+          <span class="msg">${esc(it.msg)}${p.kind === "note" ? "（ノート）" : ""}</span></span>
+          <span class="acts"><button class="small" data-dismiss="${esc(it.key)}">除外</button><button class="small" data-ignore="${esc(it.text)}" title="この言葉を今後は指摘しない">今後指摘しない</button></span></li>`;
+      }));
+      html += `</ul>`;
+    }
+    html += `</div></div>`;
+  });
+  if(!shown) html += `<div class="empty"><h2>指摘はありません</h2><p>表示中の種類では、気になるところは見つかりませんでした。</p></div>`;
+  main.innerHTML = html;
+}
+
+function feedbackText(f){
+  if(!f.view) return "";
+  const vis = visibleIssues(f);
+  const lines = [`【${f.name.replace(/\.[^.]+$/, "")}】の確認結果（${vis.length}件）`];
+  if(!vis.length){ lines.push("気になる誤字・脱字は見つかりませんでした。"); return lines.join("\n"); }
+  let cur = "";
+  for(const { u, p, it } of vis){
+    const head = "■" + u.label + (p.kind === "note" ? "（発表者ノート）" : "");
+    if(head !== cur){ lines.push("", head); cur = head; }
+    lines.push("・「" + it.text + "」" + (it.fix ? " → 「" + it.fix + "」" : "") + "　" + it.msg);
+  }
+  return lines.join("\n");
+}
+
+function download(name, text){
+  const blob = new Blob(["﻿" + text.replace(/\r?\n/g, "\r\n")], { type: "text/plain" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+async function copyText(text){
+  try{ await navigator.clipboard.writeText(text); }
+  catch(e){ const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  toast("コピーしました");
+}
+
+function refreshAll(){ files.forEach(f => { if(!f.error) analyze(f); }); renderFileList(); renderMain(); }
+
+/* ============================================================
+   7. ファイルの読み込み
+   ============================================================ */
+async function addFiles(list){
+  for(const file of list){
+    const f = { id: "f" + (++fileSeq), name: file.name, units: [] };
+    try{
+      if(/\.ppt$/i.test(file.name)) throw new Error("古い .ppt 形式です。PowerPoint で「名前を付けて保存」から .pptx にしてください。");
+      if(!/\.(pptx|ppsx|pptm|docx)$/i.test(file.name)) throw new Error(".pptx か .docx のファイルを選んでください。");
+      const zip = await openZip(await file.arrayBuffer());
+      if(/\.docx$/i.test(file.name)){ f.units = await readDocx(zip); f.isDocx = true; }
+      else f.units = await readPptx(zip);
+      if(!f.units.length) throw new Error("文章が見つかりませんでした。");
+      analyze(f);
+    }catch(e){ f.error = e.message || String(e); }
+    files.push(f);
+    if(!selected) selected = f.id;
+  }
+  if(list.length) selected = files[files.length - list.length].id;
+  renderFileList(); renderMain();
+}
+
+function addTextUnit(name, text){
+  const paras = text.split(/\r?\n/).filter(s => s.trim()).map(t => ({ text: t, kind: "slide" }));
+  if(!paras.length){ toast("文章を入力してください"); return; }
+  const f = { id: "f" + (++fileSeq), name, units: [{ label: "貼り付けた文章", hidden: false, paras }] };
+  analyze(f); files.push(f); selected = f.id; renderFileList(); renderMain();
+}
+
+const SAMPLE = `生活週間病を予坊しよう
+私たちの体は自立神経によって調整されてます。
+でも、睡眠不足とか運動不足が続くと体調を壊すことがある。
+めっちゃ大事なのは、毎日朝ごはんを食べれる生活リズムを作ることです。
+喫煙は動脈効果の原因となる。。
+ウィルスによる感染症を防ぐには、予防摂取が有効です（厚生労働省
+心配蘇生法では、胸骨圧迫と人口呼吸を行います
+少しづつ改善していくことが大切ですです
+出展：厚生労働省ホームページ`;
+
+/* ============================================================
+   8. イベント
+   ============================================================ */
+const drop = $("drop");
+drop.addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", e => { addFiles([...e.target.files]); e.target.value = ""; });
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => addFiles([...e.dataTransfer.files]));
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); if(!drop.contains(e.target)) addFiles([...e.dataTransfer.files]); });
+
+$("filelist").addEventListener("click", e => {
+  const del = e.target.closest("[data-del]");
+  if(del){ files = files.filter(f => f.id !== del.dataset.del); if(selected === del.dataset.del) selected = files.length ? files[0].id : null; renderFileList(); renderMain(); return; }
+  const li = e.target.closest("li[data-id]"); if(li){ selected = li.dataset.id; renderFileList(); renderMain(); }
+});
+$("filters").addEventListener("click", e => {
+  const c = e.target.closest("[data-cat]"); if(!c) return;
+  catOn[c.dataset.cat] = !catOn[c.dataset.cat]; renderMain();
+});
+$("btnPaste").addEventListener("click", () => addTextUnit("貼り付けた文章 " + (files.filter(f => f.name.startsWith("貼り付け")).length + 1), $("pasteText").value));
+$("btnSample").addEventListener("click", () => addTextUnit("サンプル（生活習慣病）", SAMPLE));
+$("btnAllFb").addEventListener("click", () => {
+  const ok = files.filter(f => !f.error);
+  if(!ok.length){ toast("まだファイルがありません"); return; }
+  download("誤字チェック結果まとめ.txt", ok.map(feedbackText).join("\n\n----------------------------------------\n\n"));
+});
+
+$("main").addEventListener("click", e => {
+  const t = e.target;
+  if(t.id === "btnCopyFb"){ copyText(feedbackText(files.find(f => f.id === selected))); return; }
+  if(t.id === "btnSaveFb"){ const f = files.find(x => x.id === selected); download(f.name.replace(/\.[^.]+$/, "") + "_誤字チェック.txt", feedbackText(f)); return; }
+  if(t.id === "btnPrint"){ window.print(); return; }
+  if(t.id === "chkOnly"){ onlyIssues = t.checked; renderMain(); return; }
+  if(t.dataset.dismiss){ dismissed.add(t.dataset.dismiss); refreshAll(); toast("この指摘を除外しました"); return; }
+  if(t.dataset.ignore){
+    const set = ignoreSet(); set.add(t.dataset.ignore);
+    settings.ignore = [...set].join("\n"); saveSettings(); refreshAll();
+    toast("「" + t.dataset.ignore + "」は今後指摘しません"); return;
+  }
+  const mk = t.closest("mark[data-key]");
+  if(mk){ const li = [...document.querySelectorAll(".issues li")].find(l => l.dataset.key === mk.dataset.key); if(li){ li.scrollIntoView({ block: "center", behavior: "smooth" }); li.classList.remove("flash"); void li.offsetWidth; li.classList.add("flash"); } return; }
+  const li = t.closest(".issues li[data-key]");
+  if(li){ const m = [...document.querySelectorAll("mark")].find(x => x.dataset.key === li.dataset.key); if(m){ m.scrollIntoView({ block: "center", behavior: "smooth" }); m.classList.remove("flash"); void m.offsetWidth; m.classList.add("flash"); } }
+});
+
+// 設定
+$("btnSettings").addEventListener("click", () => {
+  $("customDict").value = settings.customDict; $("ignoreList").value = settings.ignore;
+  $("optNotes").checked = settings.notes; $("optHidden").checked = settings.hidden;
+  $("optSpoken").checked = settings.spoken; $("optVariant").checked = settings.variant;
+  $("dlgSettings").showModal();
+});
+$("btnCloseSettings").addEventListener("click", () => $("dlgSettings").close());
+$("btnSaveSettings").addEventListener("click", () => {
+  settings.customDict = $("customDict").value; settings.ignore = $("ignoreList").value;
+  settings.notes = $("optNotes").checked; settings.hidden = $("optHidden").checked;
+  settings.spoken = $("optSpoken").checked; settings.variant = $("optVariant").checked;
+  saveSettings(); $("dlgSettings").close(); refreshAll(); toast("保存しました");
+});
+$("btnExportDict").addEventListener("click", () => {
+  download("誤字チェッカー辞書.txt", "# 自分の辞書\n" + $("customDict").value + "\n# 指摘しない言葉\n" + $("ignoreList").value.split(/\r?\n/).filter(Boolean).map(s => "!" + s).join("\n"));
+});
+$("btnImportDict").addEventListener("click", () => $("dictFile").click());
+$("dictFile").addEventListener("change", async e => {
+  const file = e.target.files[0]; if(!file) return;
+  const text = (await file.text()).replace(/^﻿/, "");
+  const dictLines = [], ign = [];
+  for(const line of text.split(/\r?\n/)){
+    if(!line.trim() || line.startsWith("#")) continue;
+    if(line.startsWith("!")) ign.push(line.slice(1)); else dictLines.push(line);
+  }
+  const merge = (a, b) => [...new Set(a.split(/\r?\n/).concat(b).map(s => s.trim()).filter(Boolean))].join("\n");
+  $("customDict").value = merge($("customDict").value, dictLines);
+  $("ignoreList").value = merge($("ignoreList").value, ign);
+  e.target.value = ""; toast("読み込みました。「保存して再チェック」で反映されます");
+});
+$("btnHelp").addEventListener("click", () => $("dlgHelp").showModal());
+$("btnCloseHelp").addEventListener("click", () => $("dlgHelp").close());
+
+renderMain();
+</script>
+</body>
+</html>
